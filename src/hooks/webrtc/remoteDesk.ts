@@ -81,8 +81,10 @@ export const useWebRtcRemoteDesk = () => {
             requestId: getRandomString(8),
             msgType: WsMsgTypeEnum.nativeWebRtcOffer,
             data: {
+              isRemoteDesk: true,
               live_room: appStore.liveRoomInfo!,
-              live_room_id: appStore.liveRoomInfo!.id!,
+              // @ts-ignore
+              live_room_id: roomId.value,
               sender,
               receiver,
               sdp: offerSdp,
@@ -93,6 +95,7 @@ export const useWebRtcRemoteDesk = () => {
         }
       } catch (error) {
         console.error('remoteDesk的sendOffer错误');
+        console.log(error);
       }
     },
     /**
@@ -144,6 +147,7 @@ export const useWebRtcRemoteDesk = () => {
         }
       } catch (error) {
         console.error('remoteDesk的sendAnswer错误');
+        console.log(error);
       }
     },
   };
