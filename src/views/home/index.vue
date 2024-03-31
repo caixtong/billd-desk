@@ -1,9 +1,34 @@
 <template>
   <div>
     <div>
-      我的id：{{ mySocketId }}，<n-button @click="copyToClipBoard(mySocketId)">
-        复制
-      </n-button>
+      <n-input-group>
+        <n-button>窗口id</n-button>
+        <n-input
+          v-model:value="windowId"
+          :style="{ width: '250px' }"
+          disabled
+        />
+        <n-button @click="copyToClipBoard(windowId)">复制</n-button>
+      </n-input-group>
+      <n-input-group>
+        <n-button>我的设备</n-button>
+        <n-input
+          v-model:value="mySocketId"
+          :style="{ width: '250px' }"
+        />
+        <n-button @click="copyToClipBoard(mySocketId)">复制</n-button>
+      </n-input-group>
+
+      <n-input-group>
+        <n-button>控制设备</n-button>
+        <n-input
+          v-model:value="receiverId"
+          :style="{ width: '250px' }"
+        />
+        <n-button @click="startRemote">控制</n-button>
+      </n-input-group>
+    </div>
+    <div>
       <n-button @click="windowReload">刷新页面</n-button>
       <n-button @click="handleDebug">打开调试</n-button>
       <span v-if="!appStore.remoteDesk.isRemoteing">等待远程</span>
@@ -21,9 +46,11 @@
 <script lang="ts" setup>
 import { copyToClipBoard, windowReload } from 'billd-utils';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 import { useWebsocket } from '@/hooks/use-websocket';
 import { useWebRtcRemoteDesk } from '@/hooks/webrtc/remoteDesk';
+import { routerName } from '@/router';
 import { useAppStore } from '@/store/app';
 import { useNetworkStore } from '@/store/network';
 import {
@@ -33,6 +60,7 @@ import {
 } from '@/types/websocket';
 import { createNullVideo } from '@/utils';
 
+const route = useRoute();
 const { initWs } = useWebsocket();
 const appStore = useAppStore();
 const networkStore = useNetworkStore();
@@ -40,6 +68,7 @@ const networkStore = useNetworkStore();
 const { updateWebRtcRemoteDeskConfig, webRtcRemoteDesk } =
   useWebRtcRemoteDesk();
 
+const windowId = ref();
 const num = '123456';
 const roomId = ref(num);
 const receiverId = ref('');
@@ -59,6 +88,31 @@ onMounted(() => {
     roomId: roomId.value,
     isAnchor: false,
     isRemoteDesk: true,
+  });
+  console.log(route.query);
+  if (route.query.windowId !== undefined) {
+    windowId.value = `${route.query.windowId as string}`;
+  } else {
+    window.electronAPI.ipcRenderer.send('getMainWindowId', {
+      type: 'getMainWindowId',
+    });
+  }
+
+  window.electronAPI.ipcRenderer.on('getMainWindowIdRes', (_event, source) => {
+    console.log('getMainWindowIdRes', source);
+    windowId.value = `${source.id as string}`;
+  });
+
+  window.electronAPI.ipcRenderer.on('openRemote', (_event, source) => {
+    console.log('openRemote', source);
+  });
+
+  window.electronAPI.ipcRenderer.on('createWindowRes', (_event, source) => {
+    console.log('createWindowRes', source);
+    window.electronAPI.ipcRenderer.send('childWindowInit', {
+      type: 'childWindowInit',
+      data: { id: source.id },
+    });
   });
   window.electronAPI.ipcRenderer.on('getMousePositionRes', (_event, source) => {
     console.log('getMousePositionRes', source);
@@ -137,6 +191,17 @@ onMounted(() => {
     }
   );
 });
+
+function startRemote() {
+  if (receiverId.value === '') {
+    window.$message.warning('请输入控制设备');
+    return;
+  }
+  window.electronAPI.ipcRenderer.send('createWindow', {
+    type: 'createWindow',
+    data: { route: routerName.webrtc, query: { receiverId: receiverId.value } },
+  });
+}
 
 function handleClose() {
   networkStore.removeRtc(receiverId.value);
@@ -247,7 +312,7 @@ function mouseRightClick(x, y) {
   window.electronAPI.ipcRenderer.send('mouseRightClick', x, y);
 }
 function handleDebug() {
-  window.electronAPI.ipcRenderer.send('handleDebug');
+  window.electronAPI.ipcRenderer.send('handleOpenDevTools');
 }
 </script>
 
