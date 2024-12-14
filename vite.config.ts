@@ -1,25 +1,35 @@
 import vue from '@vitejs/plugin-vue';
 import BilldHtmlWebpackPlugin, { logData } from 'billd-html-webpack-plugin';
+import path from 'path';
 import AutoImport from 'unplugin-auto-import/vite';
 import { NaiveUiResolver } from 'unplugin-vue-components/resolvers';
 import Components from 'unplugin-vue-components/vite';
 import { defineConfig } from 'vite';
 import checker from 'vite-plugin-checker';
+import electron from 'vite-plugin-electron/simple';
 import { createHtmlPlugin } from 'vite-plugin-html';
 
 import pkg from './package.json';
 
-const path = require('path');
+const isWeb = process.env['VITE_APP_RELEASE_PROJECT_ISWEB'] === 'true';
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production';
 
   const outputStaticUrl = () => {
-    if (isProduction) {
-      return 'https://resource.hsslive.cn/billd-desk/dist/';
+    if (isWeb) {
+      if (isProduction) {
+        return 'https://resource.hsslive.cn/billd-desk/dist/';
+      } else {
+        return './';
+      }
     } else {
-      return './';
+      if (isProduction) {
+        return 'dist';
+      } else {
+        return './';
+      }
     }
   };
 
@@ -50,10 +60,34 @@ export default defineConfig(({ mode }) => {
       createHtmlPlugin({
         inject: {
           data: {
+            // @ts-ignore
             title: pkg.productName,
           },
         },
       }),
+      electron({
+        main: {
+          entry: 'electron-main/index.ts', // 主进程文件
+          vite: {
+            build: {
+              outDir: 'electron-dist',
+            },
+          },
+        },
+        preload: {
+          input: 'electron-main/preload.ts',
+          vite: {
+            build: {
+              outDir: 'electron-dist',
+            },
+          },
+        },
+      }),
+      // renderer({
+      //   resolve: {
+      //     '@nut-tree/nut-js': { type: 'cjs' },
+      //   },
+      // }),
       checker({
         // typescript: true,
         vueTsc: true,
